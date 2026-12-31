@@ -49,7 +49,7 @@ mkdir -p "$ET_SRC/musl_gcc" "$ET_SRC/easytier-gui/dist"
 
 MUSL_ARCHIVE="${MUSL_NAME}.tar.xz"
 if [ ! -x "$ET_SRC/musl_gcc/$MUSL_NAME/bin/$MUSL_NAME-gcc" ]; then
-	curl -fL --inet4-only --retry 5 --retry-all-errors \
+	curl -fL -4 --retry 5 --retry-all-errors \
 		-o "$WORK_DIR/$MUSL_ARCHIVE" \
 		"https://github.com/cross-tools/musl-cross/releases/download/${MUSL_REL}/${MUSL_ARCHIVE}"
 	tar -xf "$WORK_DIR/$MUSL_ARCHIVE" -C "$ET_SRC/musl_gcc"
@@ -93,7 +93,7 @@ QEMU_ARGS=""
 if qemu-mipsel -cpu help 2>&1 | grep -q '24KEc'; then
 	QEMU_ARGS="-cpu 24KEc"
 fi
-qemu-mipsel $QEMU_ARGS "$RAW_ET" --version
+qemu-mipsel $QEMU_ARGS "$RAW_ET" --version || qemu-mipsel $QEMU_ARGS "$RAW_ET" -V
 
 echo "=== [5/6] Building pure-Rust rust-vpn-mgr (std only) ==="
 cd "$REPO_ROOT/rust/vpn-mgr"
@@ -121,7 +121,7 @@ chmod 0755 "$DIST_DIR/easytier-qw" "$DIST_DIR/rust-vpn-mgr"
 chmod 0755 "$DIST_DIR/easytier-qw" "$DIST_DIR/rust-vpn-mgr"
 
 echo "=== Verifying packaged binaries on qemu-mipsel and testing protocol filter ==="
-qemu-mipsel $QEMU_ARGS "$DIST_DIR/easytier-qw" --version
+qemu-mipsel $QEMU_ARGS "$DIST_DIR/easytier-qw" --version || qemu-mipsel $QEMU_ARGS "$DIST_DIR/easytier-qw" -V
 qemu-mipsel $QEMU_ARGS "$DIST_DIR/rust-vpn-mgr" --version
 
 TEST_OUT="$WORK_DIR/et-render-test.toml"
