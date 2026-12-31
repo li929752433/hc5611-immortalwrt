@@ -8,15 +8,15 @@ on:
         type: string
         default: "24.10.7"
         required: true
-      easytier_mini_version:
-        description: easytier-mini 版本（latest 或标签，如 v2.7.0）
+      easytier_ref:
+        description: EasyTier 源码标签（如 v2.7.2，从 Rust 源码裁剪编译仅 QUIC/WSS）
         type: string
-        default: "latest"
+        default: "v2.7.2"
         required: true
-      rustclash_version:
-        description: rustclash 版本（latest 或标签，如 v1.0.6）
-        type: string
-        default: "latest"
+      include_rustclash:
+        description: 同时内置 RustClash（默认关闭，给 ZeroTier + 精简 EasyTier 留出闪存空间）
+        type: boolean
+        default: false
         required: true
       include_ppp:
         description: 包含 PPP/PPPoE 拨号组件（默认精简关闭）
@@ -24,12 +24,12 @@ on:
         default: false
         required: true
       include_usb:
-        description: 包含 USB 内核模块支持（默认精简关闭；需 USB 4G 网卡或手机共享网络时再开启）
+        description: 包含 USB 内核模块支持（默认精简关闭）
         type: boolean
         default: false
         required: true
       extra_packages:
-        description: 额外 PACKAGES 参数（空格分隔；-包名 表示移除默认包，如 -kmod-usb2）
+        description: 额外 PACKAGES 参数（空格分隔；-包名 表示移除默认包）
         type: string
         default: ""
         required: false
@@ -51,28 +51,33 @@ concurrency:
 
 jobs:
   build:
-    name: Build ImmortalWrt ${{ github.event.inputs.immortalwrt_version || '24.10.7' }} for HC5611
-    runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    name: Build ImmortalWrt (ZeroTier + Rust EasyTier QUIC/WSS) for HC5611
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install build dependencies
+      - name: Install ImageBuilder host dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential libncurses-dev gawk git gettext libssl-dev xsltproc \
             rsync unzip zip python3 wget curl ca-certificates zstd file bc qemu-user binutils
 
-      - name: Build firmware with easytier-mini and rustclash
+      - name: Build pure-Rust plugins (trimmed EasyTier + rust-vpn-mgr)
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ET_REF: ${{ github.event.inputs.easytier_ref || 'v2.7.2' }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash scripts/build-rust-plugins.sh
+
+      - name: Build firmware with ImageBuilder
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
           IW_VERSION: ${{ github.event.inputs.immortalwrt_version || '24.10.7' }}
-          ET_MINI_VERSION: ${{ github.event.inputs.easytier_mini_version || 'latest' }}
-          RUSTCLASH_VERSION: ${{ github.event.inputs.rustclash_version || 'latest' }}
-          INCLUDE_PPP: ${{ github.event.inputs.include_ppp || false }}
-          INCLUDE_USB: ${{ github.event.inputs.include_usb || false }}
+          INCLUDE_RUSTCLASH: ${{ inputs.include_rustclash || false }}
+          INCLUDE_PPP: ${{ inputs.include_ppp || false }}
+          INCLUDE_USB: ${{ inputs.include_usb || false }}
           EXTRA_PACKAGES: ${{ github.event.inputs.extra_packages || '' }}
         run: sh scripts/build-firmware.sh
 
@@ -80,19 +85,17 @@ jobs:
         if: success()
         run: |
           {
-            echo "## 极路由 GO (HC5611) 固件编译成功"
+            echo "## 极路由 GO (HC5611) 纯 Rust VPN 插件固件编译成功"
             echo ""
             echo '```text'
-            cat output/build-info.txt
+            head -n 36 output/build-info.txt
             echo '```'
-            echo ""
-            echo "下载本页底部 Artifacts 中的固件压缩包即可刷机。"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ImmortalWrt-HC5611-easytier-rustclash-${{ github.run_number }}
+          name: ImmortalWrt-HC5611-ZeroTier-EasyTier-QW-${{ github.run_number }}
           path: |
             output/*squashfs-sysupgrade.bin
             output/sha256sums.txt
@@ -105,11 +108,11 @@ jobs:
         if: ${{ startsWith(github.ref, 'refs/tags/') || inputs.publish_release == true || github.event.inputs.publish_release == 'true' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('hc5611-{0}-r{1}', github.event.inputs.immortalwrt_version, github.run_number) }}
-          name: ImmortalWrt HC5611 (极路由GO) ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('24.10 Build {0}', github.run_number) }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('hc5611-qw-zt-{0}-r{1}', github.event.inputs.immortalwrt_version, github.run_number) }}
+          name: ImmortalWrt HC5611 ZeroTier + EasyTier(QUIC/WSS) ${{ github.run_number }}
           generate_release_notes: false
           body: |
-            极路由 GO (HiWiFi HC5611 / MT7628) ImmortalWrt 固件，内置 easytier-mini（中文 LuCI）与 RustClash。
+            极路由 GO (HiWiFi HC5611) 固件：内置 ZeroTier（纯 Rust 管理插件）与源码裁剪纯 Rust EasyTier（仅放行 quic:// 与 wss://），含 RustClash 可选。
             详细刷机与配置说明见仓库 README.md。
           files: |
             output/*squashfs-sysupgrade.bin

@@ -1,0 +1,22 @@
+{
+	"luci-app-easytier-qw": {
+		"description": "Grant access to EasyTier QUIC/WSS settings",
+		"read": {
+			"uci": [ "easytier_qw" ]
+		},
+		"write": {
+			"uci": [ "easytier_qw" ]
+		}
+	},
+	"luci-app-zerotier-rust": {
+		"description": "Grant access to ZeroTier settings and status plugin",
+		"read": {
+			"uci": [ "zerotier" ],
+			"file": { "/usr/sbin/rust-vpn-mgr": [ "exec" ] }
+		},
+		"write": {
+			"uci": [ "zerotier" ],
+			"file": { "/usr/sbin/rust-vpn-mgr": [ "exec" ] }
+		}
+	}
+}

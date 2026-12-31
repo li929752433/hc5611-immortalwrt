@@ -1,0 +1,80 @@
+#!/bin/sh /etc/rc.common
+# EasyTier (QUIC + WSS only) procd script managed by pure-Rust rust-vpn-mgr
+
+START=95
+STOP=10
+USE_PROCD=1
+
+PROG=/usr/bin/easytier-qw
+MGR=/usr/sbin/rust-vpn-mgr
+CONF_DIR=/tmp/easytier-qw
+CONF_FILE=$CONF_DIR/config.toml
+
+append_peer_line() {
+	[ -n "$1" ] && printf '%s\n' "$1" >> "$CONF_DIR/peers.list"
+}
+
+append_listener_line() {
+	[ -n "$1" ] && printf '%s\n' "$1" >> "$CONF_DIR/listeners.list"
+}
+
+start_service() {
+	local enabled network_name network_secret ipv4 dhcp hostname
+	config_load easytier_qw
+	config_get_bool enabled main enabled 1
+	[ "$enabled" -eq 1 ] || return 0
+
+	config_get network_name main network_name ''
+	config_get network_secret main network_secret ''
+	config_get ipv4 main ipv4 ''
+	config_get_bool dhcp main dhcp 0
+	config_get hostname main hostname ''
+
+	if [ -z "$network_name" ]; then
+		logger -t easytier-qw "network_name 为空，跳过启动"
+		return 0
+	fi
+
+	[ -x "$PROG" ] || { logger -t easytier-qw "缺少 $PROG"; return 1; }
+	[ -x "$MGR" ] || { logger -t easytier-qw "缺少纯 Rust 管理插件 $MGR"; return 1; }
+
+	mkdir -p "$CONF_DIR"
+	chmod 0700 "$CONF_DIR"
+	: > "$CONF_DIR/peers.list"
+	: > "$CONF_DIR/listeners.list"
+	config_list_foreach main peers append_peer_line
+	config_list_foreach main listeners append_listener_line
+
+	set -- et-render --out "$CONF_FILE" --net-name "$network_name" --net-secret "$network_secret" --dhcp "$dhcp"
+	[ -n "$ipv4" ] && set -- "$@" --ipv4 "$ipv4"
+	while IFS= read -r uri; do
+		[ -n "$uri" ] && set -- "$@" --peer "$uri"
+	done < "$CONF_DIR/peers.list"
+	while IFS= read -r uri; do
+		[ -n "$uri" ] && set -- "$@" --listener "$uri"
+	done < "$CONF_DIR/listeners.list"
+
+	logger -t easytier-qw "正在通过纯 Rust 插件生成仅 QUIC/WSS 的配置"
+	if ! "$MGR" "$@" 2>> /tmp/easytier-qw/render.log; then
+		logger -t easytier-qw "配置生成失败，请查看 logread / /tmp/easytier-qw/render.log"
+		return 1
+	fi
+
+	logger -t easytier-qw "启动精简版 EasyTier (QUIC/WSS)"
+	procd_open_instance "easytier-qw"
+	procd_set_param command "$PROG" -c "$CONF_FILE"
+	[ -n "$hostname" ] && procd_append_param command --hostname "$hostname"
+	procd_set_param respawn 3600 5 10
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_set_param limits nofile="4096 4096"
+	procd_close_instance
+}
+
+stop_service() {
+	rm -rf "$CONF_DIR"
+}
+
+service_triggers() {
+	procd_add_reload_trigger "easytier_qw"
+}

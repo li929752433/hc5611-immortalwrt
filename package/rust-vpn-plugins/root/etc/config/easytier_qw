@@ -1,0 +1,12 @@
+config easytier 'main'
+	option enabled '1'
+	option network_name 'qw-net'
+	option network_secret 'change-this-secret'
+	option ipv4 ''
+	option dhcp '0'
+	option hostname ''
+	list listeners 'quic://0.0.0.0:11012'
+	list listeners 'wss://0.0.0.0:11012'
+	# 对端节点仅允许 quic:// 或 wss://，例如：
+	# list peers 'quic://服务器IP:11012'
+	# list peers 'wss://域名或IP:11012'

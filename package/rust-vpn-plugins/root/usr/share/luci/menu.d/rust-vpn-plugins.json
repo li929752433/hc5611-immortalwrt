@@ -1,0 +1,26 @@
+{
+	"admin/services/easytier-qw": {
+		"title": "EasyTier",
+		"order": 55,
+		"action": {
+			"type": "view",
+			"path": "easytier-qw/index"
+		},
+		"depends": {
+			"acl": [ "luci-app-easytier-qw" ],
+			"uci": { "easytier_qw": true }
+		}
+	},
+	"admin/services/zerotier": {
+		"title": "ZeroTier",
+		"order": 56,
+		"action": {
+			"type": "view",
+			"path": "zerotier/index"
+		},
+		"depends": {
+			"acl": [ "luci-app-zerotier-rust" ],
+			"uci": { "zerotier": true }
+		}
+	}
+}
