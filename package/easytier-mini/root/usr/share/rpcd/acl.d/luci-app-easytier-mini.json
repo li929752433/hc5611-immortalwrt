@@ -1,0 +1,11 @@
+{
+	"luci-app-easytier-mini": {
+		"description": "Grant UCI configuration access for EasyTier Mini",
+		"read": {
+			"uci": [ "easytier_mini" ]
+		},
+		"write": {
+			"uci": [ "easytier_mini" ]
+		}
+	}
+}

@@ -1,0 +1,16 @@
+#!/bin/sh
+
+# Ensure LuCI tracks the service and UCI config together
+uci -q batch <<-EOF >/dev/null 2>&1
+	delete ucitrack.@easytier_mini[-1]
+	add ucitrack easytier_mini
+	set ucitrack.@easytier_mini[-1].init=easytier-mini
+	commit ucitrack
+EOF
+
+chmod 0755 /usr/bin/easytier-mini /etc/init.d/easytier-mini
+mkdir -p /etc/rc.d
+ln -sf ../init.d/easytier-mini /etc/rc.d/S95easytier-mini
+rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache/*
+
+exit 0
