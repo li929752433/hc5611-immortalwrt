@@ -62,6 +62,7 @@ export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=$(readlink -f "$ET_SRC/musl_gcc/sysro
 
 GCC_DIR="$(ls -d "$MUSL_ROOT/lib/gcc/$MUSL_NAME/"* | head -n 1)"
 echo "musl-cross GCC dir: $GCC_DIR"
+chmod -R u+w "$MUSL_ROOT"
 cp "$GCC_DIR/libgcc_eh.a" "$GCC_DIR/libunwind.a"
 (
 	cd "$GCC_DIR"
@@ -71,6 +72,8 @@ cp "$GCC_DIR/libgcc_eh.a" "$GCC_DIR/libunwind.a"
 
 export CC_mipsel_unknown_linux_musl="$MUSL_NAME-gcc"
 export AR_mipsel_unknown_linux_musl="$MUSL_ROOT/bin/$MUSL_NAME-ar"
+export CARGO_NET_GIT_FETCH_WITH_CLI=true
+export CARGO_NET_RETRY=5
 
 echo "=== [4/6] Building feature-trimmed EasyTier (QUIC + WSS only) from Rust source ==="
 cd "$ET_SRC"
