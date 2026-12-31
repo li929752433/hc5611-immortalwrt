@@ -65,6 +65,17 @@ jobs:
             build-essential libncurses-dev gawk git gettext libssl-dev xsltproc \
             rsync unzip zip python3 wget curl ca-certificates zstd file bc qemu-user binutils
 
+      - name: Cache EasyTier cargo registry and target dir
+        uses: actions/cache@v4
+        with:
+          path: |
+            .work/et-src/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: et-mipsel-v272-qw-cache-v1
+          restore-keys: |
+            et-mipsel-v272-qw-
+
       - name: Build pure-Rust plugins (trimmed EasyTier + rust-vpn-mgr)
         env:
           ET_REF: ${{ github.event.inputs.easytier_ref || 'v2.7.2' }}

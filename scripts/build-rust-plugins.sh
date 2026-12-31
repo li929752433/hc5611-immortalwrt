@@ -107,9 +107,9 @@ qemu-mipsel $QEMU_ARGS "$RAW_ET" --version || qemu-mipsel $QEMU_ARGS "$RAW_ET" -
 
 echo "=== [5/6] Building pure-Rust rust-vpn-mgr (std only) ==="
 cd "$REPO_ROOT/rust/vpn-mgr"
-export CARGO_TARGET_MIPSEL_UNKNOWN_LINUX_MUSL_LINKER="$MUSL_NAME-gcc"
-export CARGO_TARGET_MIPSEL_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C target-feature=+crt-static -L $MUSL_ROOT/$MUSL_NAME/lib -L $MUSL_ROOT/$MUSL_NAME/sysroot/usr/lib -L $GCC_DIR -l atomic -l ctz -l gcc"
-cargo build --release --target "$TARGET" -Z build-std=std,panic_abort
+CARGO_TARGET_MIPSEL_UNKNOWN_LINUX_MUSL_LINKER="$MUSL_NAME-gcc" \
+CARGO_TARGET_MIPSEL_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C target-feature=+crt-static -L $MUSL_ROOT/$MUSL_NAME/lib -L $MUSL_ROOT/$MUSL_NAME/sysroot/usr/lib -L $GCC_DIR -l atomic -l ctz -l gcc" \
+	cargo build --release --target "$TARGET" -Z build-std=std,panic_abort
 RAW_MGR="$REPO_ROOT/rust/vpn-mgr/target/$TARGET/release/rust-vpn-mgr"
 ls -lh "$RAW_MGR"
 qemu-mipsel $QEMU_ARGS "$RAW_MGR" --version

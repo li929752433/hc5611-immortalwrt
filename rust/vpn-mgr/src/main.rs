@@ -213,13 +213,13 @@ fn print_usage() {
 
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
-    let first = args.first().map(String::as_str).unwrap_or("");
+    let first: String = args.first().cloned().unwrap_or_default();
     if first == "--version" || first == "-V" {
         println!("rust-vpn-mgr {VERSION} (std-only pure Rust OpenWrt plugin)");
         return;
     }
     let rest: Vec<String> = args.into_iter().skip(1).collect();
-    let result = match first {
+    let result = match first.as_str() {
         "et-render" => cmd_et_render(rest),
         "zt" => cmd_zt(rest),
         _ => {
