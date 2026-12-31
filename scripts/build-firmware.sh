@@ -214,9 +214,10 @@ SHA256:          $(cut -d' ' -f1 "$OUT_DIR/sha256sums.txt")
 
 Notes:
 - First boot: physical Ethernet port is WAN (DHCP from upstream). Manage via Wi-Fi.
-- Default Wi-Fi AP: SSID ImmortalWrt-GO, WPA2 key 12345678, admin URL http://192.168.8.1 (change Wi-Fi key after login!).
+- Default Wi-Fi AP: SSID ImmortalWrt-GO, OPEN (no password, encryption none).
+- Admin URL: http://192.168.254.254 (LAN subnet 192.168.254.0/24, DHCP enabled).
 - EasyTier Mini menu: Services -> EasyTier Mini (disabled by default; enable after setting network_name/secret).
-- RustClash menu: Services -> RustClash (or http://192.168.8.1:9090/). Panel password: cat /etc/rustclash/admin.token
+- RustClash menu: Services -> RustClash (or http://192.168.254.254:9090/). Panel password: cat /etc/rustclash/admin.token
 
 Installed packages (from rootfs opkg database):
 $(sed -n 's/^Package: /  - /p' "$TARGET_ROOTFS/usr/lib/opkg/status" | sort)

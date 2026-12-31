@@ -1,5 +1,5 @@
 #!/bin/sh
-# Apply on first boot: physical Ethernet eth0 = WAN (DHCP), Wi-Fi = LAN (192.168.8.1).
+# Apply on first boot: physical Ethernet eth0 = WAN (DHCP), Wi-Fi = LAN (192.168.254.254, open Wi-Fi).
 # Runs after board.d network defaults, so it cleanly overrides LAN=eth0.
 
 # Ensure wireless config exists before editing
@@ -25,7 +25,7 @@ uci set network.br_lan.type='bridge'
 uci set network.lan=interface
 uci set network.lan.device='br-lan'
 uci set network.lan.proto='static'
-uci set network.lan.ipaddr='192.168.8.1'
+uci set network.lan.ipaddr='192.168.254.254'
 uci set network.lan.netmask='255.255.255.0'
 
 uci set network.wan=interface
@@ -40,7 +40,7 @@ for z in $(uci -q show firewall | sed -n "s/^\(firewall\.@zone\[[0-9]*\]\)\.name
 done
 uci commit firewall
 
-# Enable Wi-Fi AP on LAN with a documented initial WPA2 key
+# Enable Wi-Fi AP on LAN as an open (unencrypted, passwordless) hotspot
 for r in $(uci -q show wireless | sed -n "s/^\(wireless\.[^.]*\)=wifi-device$/\1/p"); do
 	uci set "${r}.disabled"='0'
 done
@@ -48,10 +48,14 @@ for w in $(uci -q show wireless | sed -n "s/^\(wireless\.[^.]*\)=wifi-iface$/\1/
 	uci set "${w}.network"='lan'
 	uci set "${w}.mode"='ap'
 	uci set "${w}.ssid"='ImmortalWrt-GO'
-	uci set "${w}.encryption"='psk2'
-	uci set "${w}.key"='12345678'
+	uci set "${w}.encryption"='none'
+	uci -q delete "${w}.key"
 done
 uci commit wireless
+
+# Ensure LAN DHCP is enabled so clients get 192.168.254.x addresses
+uci -q set dhcp.lan.ignore='0'
+uci -q commit dhcp
 
 # Disable UPnP if any variant exists
 for s in miniupnpd upnpd; do

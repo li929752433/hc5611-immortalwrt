@@ -16,8 +16,8 @@
 | 项目 | 默认值 |
 | --- | --- |
 | **物理网口（eth0）** | 配置为 **WAN**（DHCP 客户端，插上级路由器 LAN 口自动获取 IP 联网） |
-| **WiFi（内网 LAN）** | 开机默认开启，SSID：**`ImmortalWrt-GO`**，WPA2 密码：**`12345678`**（首次登录后请改掉） |
-| **管理后台地址** | **`http://192.168.8.1`**（手机/电脑连上 `ImmortalWrt-GO` 后访问；故意避开上级常见的 `192.168.1.1` 防止网段冲突） |
+| **WiFi（内网 LAN）** | 开机默认开启，SSID：**`ImmortalWrt-GO`**，**开放无密码**（encryption `none`，无需密码直连） |
+| **管理后台地址** | **`http://192.168.254.254`**（手机/电脑连上 `ImmortalWrt-GO` 后访问；故意避开上级常见的 `192.168.1.1` 防止网段冲突） |
 | **root 密码** | 初始为空，进 `系统 -> 管理权` 设置（设置了 root 密码后 LuCI 登录密码同步为该密码） |
 
 如果不喜欢默认 WiFi 密码或 IP，可在首次连入后通过 `网络 -> 无线` 和 `网络 -> 接口` 修改。
@@ -75,7 +75,7 @@ HC5611 官方只有 **`squashfs-sysupgrade.bin`**（无 factory 镜像）。分�
     mtd -r write 固件文件名.bin firmware
     ```
 
-刷机后物理网线插上级路由器 LAN 口（会自动获取 IP 上网），电脑/手机搜索连接 WiFi **`ImmortalWrt-GO`**（密码 `12345678`），浏览器访问 **`http://192.168.8.1`**。
+刷机后物理网线插上级路由器 LAN 口（会自动获取 IP 上网），电脑/手机搜索连接 WiFi **`ImmortalWrt-GO`**（**开放无密码**，无需输入密码直连），浏览器访问 **`http://192.168.254.254`**（网段 `192.168.254.0/24`，DHCP 自动分配地址）。root 初始密码为空。
 
 ---
 
@@ -95,7 +95,7 @@ HC5611 官方只有 **`squashfs-sysupgrade.bin`**（无 factory 镜像）。分�
 - mini 限制：只支持 TCP/UDP 隧道，不含 KCP/QUIC、MagicDNS、SOCKS5 等完整版附加功能。启动配置生成在 `/tmp/easytier-mini/config.toml`（不磨损闪存）。
 
 ### RustClash（LuCI：服务 -> RustClash）
-- 默认随系统启动，面板地址 **`http://192.168.8.1:9090/`**（LAN 侧访问）。
+- 默认随系统启动，面板地址 **`http://192.168.254.254:9090/`**（LAN 侧访问）。
 - 独立面板登录：用户名 `admin`，密码在 SSH 里执行 `cat /etc/rustclash/admin.token` 查看；或在 LuCI `服务 -> RustClash` 点“使用 LuCI 身份进入面板”。
 - `low_memory` 默认 `auto`（≤256MB 自动启用低内存模式）。订阅和规则保存在闪存 `/etc/rustclash`，建议用 `df -h /overlay` 关注剩余空间。
 - 如果暂时不用：`/etc/init.d/rustclash stop && /etc/init.d/rustclash disable`。
