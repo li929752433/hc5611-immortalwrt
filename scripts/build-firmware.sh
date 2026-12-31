@@ -42,9 +42,27 @@ echo "=== Checking ImageBuilder target profile ==="
 make -C "$IB_DIR" info > "$WORK_DIR/ib-info.txt"
 grep -q "$PROFILE" "$WORK_DIR/ib-info.txt" || { cat "$WORK_DIR/ib-info.txt"; echo "ERROR: profile $PROFILE not found"; exit 1; }
 
-bash "$REPO_ROOT/scripts/prepare-packages.sh"
+sh "$REPO_ROOT/scripts/prepare-packages.sh"
 # shellcheck disable=SC1091
 . "$WORK_DIR/plugin-versions.env"
+
+# Smoke-test MIPS static binaries under qemu-mipsel (emulating MT7628's MIPS32r2 core)
+if command -v qemu-mipsel >/dev/null 2>&1; then
+	echo "=== Smoke-testing MIPS binaries under qemu-mipsel ==="
+	QEMU_CPU_ARGS=""
+	if qemu-mipsel -cpu help 2>&1 | grep -q '24KEc'; then
+		QEMU_CPU_ARGS="-cpu 24KEc"
+	fi
+	ET_STAGED="$WORK_DIR/pkg-build/stage-easytier-mini/usr/bin/easytier-mini"
+	qemu-mipsel $QEMU_CPU_ARGS "$ET_STAGED" -V
+	RC_BIN_OUT="$WORK_DIR/pkg-build/rustclash-bin"
+	tar -xzOf "$IB_DIR/packages/$RC_IPK_NAME" ./data.tar.gz | tar -xzOf - ./usr/bin/rustclash > "$RC_BIN_OUT"
+	chmod 0755 "$RC_BIN_OUT"
+	qemu-mipsel $QEMU_CPU_ARGS "$RC_BIN_OUT" --version
+	echo "=== Binary smoke tests passed ==="
+else
+	echo "WARNING: qemu-mipsel not installed; skipping runtime smoke test"
+fi
 
 # Base PACKAGES for ImageBuilder.
 # ImmortalWrt 24.10 official images already include LuCI; we list luci explicitly to be safe.
@@ -83,6 +101,47 @@ fi
 
 FW_SRC="$(find "$WORK_DIR/bin" -type f -name "*${PROFILE}*squashfs-sysupgrade.bin" | sort | head -n 1)"
 [ -n "$FW_SRC" ] || { ls -laR "$WORK_DIR/bin" 2>/dev/null || true; echo "ERROR: sysupgrade.bin not produced"; exit 1; }
+
+echo "=== Verifying unpacked rootfs contents ==="
+TARGET_ROOTFS="$(find "$IB_DIR/build_dir" -maxdepth 2 -type d -name "root-$BOARD" | head -n 1)"
+[ -n "$TARGET_ROOTFS" ] || { echo "ERROR: unpacked rootfs directory not found"; exit 1; }
+echo "Rootfs: $TARGET_ROOTFS"
+
+REQUIRED_FILES="
+usr/bin/easytier-mini
+usr/bin/rustclash
+etc/init.d/easytier-mini
+etc/config/easytier_mini
+etc/init.d/rustclash
+etc/config/rustclash
+www/luci-static/resources/view/easytier-mini/index.js
+www/luci-static/resources/view/rustclash/index.js
+usr/share/luci/menu.d/luci-app-easytier-mini.json
+usr/share/luci/menu.d/luci-app-rustclash.json
+usr/share/rpcd/acl.d/luci-app-easytier-mini.json
+usr/share/rpcd/acl.d/luci-app-rustclash.json
+usr/lib/opkg/status
+"
+for rel in $REQUIRED_FILES; do
+	if [ ! -s "$TARGET_ROOTFS/$rel" ]; then
+		echo "ERROR: missing or empty file in rootfs: $rel" >&2
+		exit 1
+	fi
+done
+
+for pkg in easytier-mini rustclash kmod-tun luci ca-bundle; do
+	grep -q "^Package: ${pkg}$" "$TARGET_ROOTFS/usr/lib/opkg/status" || { echo "ERROR: package $pkg missing from opkg status database" >&2; exit 1; }
+done
+
+find "$TARGET_ROOTFS/lib/modules" -name 'tun.ko*' | grep -q . || { echo "ERROR: tun.ko kernel module missing from rootfs" >&2; exit 1; }
+find "$TARGET_ROOTFS/etc/rc.d" -name '*easytier-mini' | grep -q . || { echo "ERROR: easytier-mini boot symlink missing in /etc/rc.d" >&2; exit 1; }
+find "$TARGET_ROOTFS/etc/rc.d" -name '*rustclash' | grep -q . || { echo "ERROR: rustclash boot symlink missing in /etc/rc.d" >&2; exit 1; }
+
+readelf -h "$TARGET_ROOTFS/usr/bin/easytier-mini" | grep -i 'Machine:.*MIPS' >/dev/null || { echo "ERROR: easytier-mini ELF machine is not MIPS" >&2; exit 1; }
+readelf -h "$TARGET_ROOTFS/usr/bin/rustclash" | grep -i 'Machine:.*MIPS' >/dev/null || { echo "ERROR: rustclash ELF machine is not MIPS" >&2; exit 1; }
+
+echo "=== Rootfs verification passed (all plugins, kmod-tun, LuCI files, opkg records, and boot links present) ==="
+ls -la "$TARGET_ROOTFS/etc/rc.d/" | grep -E 'easytier|rustclash' || true
 FW_NAME="$(basename "$FW_SRC")"
 cp "$FW_SRC" "$OUT_DIR/$FW_NAME"
 

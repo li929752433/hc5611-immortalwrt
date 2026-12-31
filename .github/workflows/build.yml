@@ -29,9 +29,9 @@ on:
         default: ""
         required: false
       publish_release:
-        description: 编译成功后同时发布到 GitHub Releases
+        description: 编译成功后同时发布到 GitHub Releases（推荐，方便免登录下载）
         type: boolean
-        default: false
+        default: true
         required: true
   push:
     tags:
@@ -58,7 +58,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential libncurses-dev gawk git gettext libssl-dev xsltproc \
-            rsync unzip zip python3 wget curl ca-certificates zstd file bc
+            rsync unzip zip python3 wget curl ca-certificates zstd file bc qemu-user binutils
 
       - name: Build firmware with easytier-mini and rustclash
         env:
@@ -99,7 +99,12 @@ jobs:
         if: ${{ startsWith(github.ref, 'refs/tags/') || github.event.inputs.publish_release == true }}
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('hc5611-{0}-r{1}', github.event.inputs.immortalwrt_version, github.run_number) }}
+          name: ImmortalWrt HC5611 (极路由GO) ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('24.10 Build {0}', github.run_number) }}
           generate_release_notes: false
+          body: |
+            极路由 GO (HiWiFi HC5611 / MT7628) ImmortalWrt 固件，内置 easytier-mini（中文 LuCI）与 RustClash。
+            详细刷机与配置说明见仓库 README.md。
           files: |
             output/*squashfs-sysupgrade.bin
             output/sha256sums.txt
