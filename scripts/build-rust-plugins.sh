@@ -34,12 +34,19 @@ rustup default 1.95
 export RUSTC_BOOTSTRAP=1
 rustc --version
 
-echo "=== Setting up protoc 35.1 ==="
-if ! command -v protoc >/dev/null 2>&1 || [ "$(protoc --version)" != "libprotoc 35.1" ]; then
-	curl -fL --retry 5 -o "$WORK_DIR/protoc.zip" "https://github.com/protocolbuffers/protobuf/releases/download/v35.1/protoc-35.1-linux-x86_64.zip"
-	sudo unzip -oq "$WORK_DIR/protoc.zip" bin/protoc -d /usr/local
-	sudo chmod 0755 /usr/local/bin/protoc
-fi
+echo "=== Setting up protoc 35.1 with bundled well-known type includes ==="
+rm -rf "$WORK_DIR/protoc35"
+mkdir -p "$WORK_DIR/protoc35"
+curl -fL --retry 5 --retry-all-errors -o "$WORK_DIR/protoc.zip" "https://github.com/protocolbuffers/protobuf/releases/download/v35.1/protoc-35.1-linux-x86_64.zip"
+unzip -oq "$WORK_DIR/protoc.zip" -d "$WORK_DIR/protoc35"
+mv "$WORK_DIR/protoc35/bin/protoc" "$WORK_DIR/protoc35/bin/protoc.bin"
+cat > "$WORK_DIR/protoc35/bin/protoc" <<EOF
+#!/bin/sh
+exec "$WORK_DIR/protoc35/bin/protoc.bin" -I"$WORK_DIR/protoc35/include" "\$@"
+EOF
+chmod 0755 "$WORK_DIR/protoc35/bin/protoc"
+export PROTOC="$WORK_DIR/protoc35/bin/protoc"
+export PATH="$WORK_DIR/protoc35/bin:$PATH"
 protoc --version
 
 echo "=== [3/6] Cloning EasyTier source ($ET_REF) and setting up softfloat musl toolchain ==="
