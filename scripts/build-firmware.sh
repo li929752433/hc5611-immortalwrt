@@ -175,6 +175,15 @@ readelf -h "$TARGET_ROOTFS/usr/bin/rustclash" | grep -i 'Machine:.*MIPS' >/dev/n
 
 echo "=== Rootfs verification passed (all plugins, kmod-tun, LuCI files, opkg records, and boot links present) ==="
 ls -la "$TARGET_ROOTFS/etc/rc.d/" | grep -E 'easytier|rustclash' || true
+
+echo "=== Checking non-essential components are stripped ==="
+for banned in miniupnpd luci-app-upnp luci-app-miniupnpd upnpd ppp ppp-mod-pppoe ttyd luci-app-ttyd luci-app-ddns luci-app-opkg kmod-usb2 kmod-usb-ohci; do
+	if grep -q "^Package: ${banned}$" "$TARGET_ROOTFS/usr/lib/opkg/status"; then
+		echo "ERROR: non-essential package $banned is still installed in rootfs" >&2
+		exit 1
+	fi
+done
+echo "Confirmed stripped: UPnP, PPP/PPPoE, ttyd, DDNS, opkg UI, default USB modules"
 FW_NAME="$(basename "$FW_SRC")"
 cp "$FW_SRC" "$OUT_DIR/$FW_NAME"
 
@@ -208,6 +217,9 @@ Notes:
 - Default Wi-Fi AP: SSID ImmortalWrt-GO, WPA2 key 12345678, admin URL http://192.168.8.1 (change Wi-Fi key after login!).
 - EasyTier Mini menu: Services -> EasyTier Mini (disabled by default; enable after setting network_name/secret).
 - RustClash menu: Services -> RustClash (or http://192.168.8.1:9090/). Panel password: cat /etc/rustclash/admin.token
+
+Installed packages (from rootfs opkg database):
+$(sed -n 's/^Package: /  - /p' "$TARGET_ROOTFS/usr/lib/opkg/status" | sort)
 EOF
 
 echo "=== Build succeeded ==="
