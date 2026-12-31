@@ -19,7 +19,12 @@ on:
         default: "latest"
         required: true
       include_ppp:
-        description: 包含 PPP/PPPoE 拨号组件（默认关闭以节省闪存给插件）
+        description: 包含 PPP/PPPoE 拨号组件（默认精简关闭）
+        type: boolean
+        default: false
+        required: true
+      include_usb:
+        description: 包含 USB 内核模块支持（默认精简关闭；需 USB 4G 网卡或手机共享网络时再开启）
         type: boolean
         default: false
         required: true
@@ -67,6 +72,7 @@ jobs:
           ET_MINI_VERSION: ${{ github.event.inputs.easytier_mini_version || 'latest' }}
           RUSTCLASH_VERSION: ${{ github.event.inputs.rustclash_version || 'latest' }}
           INCLUDE_PPP: ${{ github.event.inputs.include_ppp || false }}
+          INCLUDE_USB: ${{ github.event.inputs.include_usb || false }}
           EXTRA_PACKAGES: ${{ github.event.inputs.extra_packages || '' }}
         run: sh scripts/build-firmware.sh
 

@@ -7,6 +7,7 @@ IW_VERSION="${IW_VERSION:-24.10.7}"
 ET_MINI_VERSION="${ET_MINI_VERSION:-latest}"
 RUSTCLASH_VERSION="${RUSTCLASH_VERSION:-latest}"
 INCLUDE_PPP="${INCLUDE_PPP:-}"
+INCLUDE_USB="${INCLUDE_USB:-}"
 EXTRA_PACKAGES="${EXTRA_PACKAGES:-}"
 
 BOARD="ramips"
@@ -64,17 +65,40 @@ else
 	echo "WARNING: qemu-mipsel not installed; skipping runtime smoke test"
 fi
 
-# Base PACKAGES for ImageBuilder.
-# ImmortalWrt 24.10 official images already include LuCI; we list luci explicitly to be safe.
-# PPP is trimmed by default on this 16 MiB flash device unless INCLUDE_PPP is enabled.
-PACKAGES="luci luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn kmod-tun ca-bundle easytier-mini rustclash"
+# Build minimal PACKAGES list for ImageBuilder.
+# Keep only basics: LuCI (CN i18n) + firewall (in default packages) + WiFi (profile default)
+# + kmod-tun + ca-bundle + the two requested plugins. Drop UPnP, PPP, USB, ttyd, opkg GUI by default.
+PACKAGES="luci luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn kmod-tun ca-bundle easytier-mini rustclash -miniupnpd -upnpd -luci-app-upnp -luci-app-miniupnpd -luci-app-opkg -ttyd -luci-app-ttyd -luci-app-ddns -luci-app-upnp"
 case "$INCLUDE_PPP" in
 	1|true|TRUE|True) ;;
 	*) PACKAGES="$PACKAGES -ppp -ppp-mod-pppoe -luci-proto-ppp" ;;
 esac
+case "$INCLUDE_USB" in
+	1|true|TRUE|True) ;;
+	*) PACKAGES="$PACKAGES -kmod-usb2 -kmod-usb-ohci -kmod-usb-core" ;;
+esac
 if [ -n "$EXTRA_PACKAGES" ]; then
 	PACKAGES="$PACKAGES $EXTRA_PACKAGES"
 fi
+
+# Prepare FILES overlay: first-boot WAN/LAN defaults + fallback LuCI files from rustclash ipk
+FILES_DIR="$WORK_DIR/files-overlay"
+rm -rf "$FILES_DIR"
+mkdir -p "$FILES_DIR"
+cp -a "$REPO_ROOT/overlay/." "$FILES_DIR/"
+while IFS= read -r f; do
+	[ -n "$f" ] || continue
+	sed -i 's/\r$//' "$f"
+	chmod 0755 "$f"
+done <<EOF_OVL
+$(find "$FILES_DIR/etc/uci-defaults" -type f)
+EOF_OVL
+
+RC_UNPACK="$WORK_DIR/rc-overlay-unpack"
+rm -rf "$RC_UNPACK"
+mkdir -p "$RC_UNPACK"
+tar -xzf "$IB_DIR/packages/$RC_IPK_NAME" -C "$RC_UNPACK" ./data.tar.gz
+tar -xzf "$RC_UNPACK/data.tar.gz" -C "$FILES_DIR"
 
 echo "=== Building firmware (PROFILE=$PROFILE) ==="
 echo "PACKAGES: $PACKAGES"
@@ -83,6 +107,8 @@ set +e
 make image \
 	PROFILE="$PROFILE" \
 	PACKAGES="$PACKAGES" \
+	FILES="$FILES_DIR" \
+	DISABLED_SERVICES="miniupnpd upnpd" \
 	BIN_DIR="$WORK_DIR/bin" \
 	EXTRA_IMAGE_NAME="easytier-mini-rustclash" > "$OUT_DIR/build.log" 2>&1
 MAKE_STATUS=$?
@@ -120,8 +146,15 @@ usr/share/luci/menu.d/luci-app-easytier-mini.json
 usr/share/luci/menu.d/luci-app-rustclash.json
 usr/share/rpcd/acl.d/luci-app-easytier-mini.json
 usr/share/rpcd/acl.d/luci-app-rustclash.json
+usr/share/rustclash/assets/index.html
+etc/uci-defaults/99-hc5611-wan-minimal
 usr/lib/opkg/status
 "
+# Show diagnostic info about rustclash package files before asserting
+if [ -f "$TARGET_ROOTFS/usr/lib/opkg/info/rustclash.list" ]; then
+	echo "--- opkg recorded files for rustclash ---"
+	cat "$TARGET_ROOTFS/usr/lib/opkg/info/rustclash.list"
+fi
 for rel in $REQUIRED_FILES; do
 	if [ ! -s "$TARGET_ROOTFS/$rel" ]; then
 		echo "ERROR: missing or empty file in rootfs: $rel" >&2
@@ -171,10 +204,10 @@ Est. free space for JFFS2 overlay (rootfs_data): ~${OVERLAY_FREE_KIB} KiB (depen
 SHA256:          $(cut -d' ' -f1 "$OUT_DIR/sha256sums.txt")
 
 Notes:
-- First boot: single Ethernet port is LAN, IP 192.168.1.1, root password empty (change immediately).
-- Wi-Fi radio is disabled by default on ImmortalWrt; enable and secure it in LuCI -> Network -> Wireless.
-- EasyTier Mini menu: Services -> EasyTier Mini (service disabled by default; enable after setting network_name/secret).
-- RustClash menu: Services -> RustClash (or http://192.168.1.1:9090/). Independent panel password: cat /etc/rustclash/admin.token
+- First boot: physical Ethernet port is WAN (DHCP from upstream). Manage via Wi-Fi.
+- Default Wi-Fi AP: SSID ImmortalWrt-GO, WPA2 key 12345678, admin URL http://192.168.8.1 (change Wi-Fi key after login!).
+- EasyTier Mini menu: Services -> EasyTier Mini (disabled by default; enable after setting network_name/secret).
+- RustClash menu: Services -> RustClash (or http://192.168.8.1:9090/). Panel password: cat /etc/rustclash/admin.token
 EOF
 
 echo "=== Build succeeded ==="
